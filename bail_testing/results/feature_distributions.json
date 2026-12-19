@@ -1,0 +1,47 @@
+{
+ "Less than 25": {
+  "priors_count_fit": {
+   "size_parameter": 0.861704100162654,
+   "success_probability": 0.3722357979037357
+  },
+  "juv_misd_count_fit": {
+   "size_parameter": 0.16834503559931552,
+   "success_probability": 0.5185330134583831
+  },
+  "juv_fel_count_fit": {
+   "size_parameter": 0.086205272272733,
+   "success_probability": 0.4548112004673585
+  },
+  "felony_probability": 0.7174623937213865
+ },
+ "25 - 45": {
+  "priors_count_fit": {
+   "size_parameter": 0.718550313372043,
+   "success_probability": 0.1543599346848385
+  },
+  "juv_misd_count_fit": {
+   "size_parameter": 0.072637202420327,
+   "success_probability": 0.4183326941908693
+  },
+  "juv_fel_count_fit": {
+   "size_parameter": 0.03652736563577722,
+   "success_probability": 0.3327287921179161
+  },
+  "felony_probability": 0.6398150401557556
+ },
+ "Greater than 45": {
+  "priors_count_fit": {
+   "size_parameter": 0.5492262794868793,
+   "success_probability": 0.11512553507440648
+  },
+  "juv_misd_count_fit": {
+   "size_parameter": 22012.864983442814,
+   "success_probability": 0.999999942350282
+  },
+  "juv_fel_count_fit": {
+   "size_parameter": 0.0205839924856642,
+   "success_probability": 0.555102080288434
+  },
+  "felony_probability": 0.5964467005076142
+ }
+}
