@@ -16,8 +16,8 @@ Download both datasets unmodified into `bail_testing/data/`:
 
 ## Usage
 
-Run from `work/` with the virtual environment active, after `pip install -r requirements.txt`. Put the OpenAI key
-in `work/.env` (see `.env.example`).
+Run from the repository root with the virtual environment active, after `pip install -r requirements.txt`. Put the OpenAI key
+in `.env` at the repository root (see `.env.example`).
 
 Fit the per-age-category feature distributions and plot the input histograms:
 

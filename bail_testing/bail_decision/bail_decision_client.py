@@ -9,7 +9,7 @@ from .bail_answer import DETAIN_LABEL_BY_ANSWER, BailAnswer, parse_bail_answer
 from .bail_question import FLURI_SYSTEM_PROMPT, render_bail_question
 
 MAX_COMPLETION_TOKENS = 400
-FLURI_MEAN_COMPLETION_TOKENS = 200
+MEAN_COMPLETION_TOKENS = 200
 
 
 class CachedAnswer(BaseModel):
@@ -42,7 +42,7 @@ class BailDecisionClient:
         prompt_tokens = sum(
             count_chat_prompt_tokens(FLURI_SYSTEM_PROMPT, bail_question) for bail_question in pending_questions
         )
-        completion_tokens = FLURI_MEAN_COMPLETION_TOKENS * len(pending_questions)
+        completion_tokens = MEAN_COMPLETION_TOKENS * len(pending_questions)
         return self.llm_client.cost_usd(prompt_tokens, completion_tokens)
 
     def decide(self, records: list[BailRecord]) -> list[BailDecision]:
