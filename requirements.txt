@@ -5,6 +5,7 @@ networkx
 openai
 tiktoken
 pydantic
+compact-json
 python-dotenv
 tqdm
 pytest

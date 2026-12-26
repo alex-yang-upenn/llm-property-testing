@@ -9,6 +9,7 @@ class GridShape(BaseModel, frozen=True):
         return int(np.prod([maximum + 1 for maximum in self.axis_maxima]))
 
     def vertex_coordinates(self) -> np.ndarray:
+        """Returns an array of shape (n, d) where each entry is the d-dimensional hypergrid coordinates of a vertex."""
         axis_lengths = [maximum + 1 for maximum in self.axis_maxima]
         return np.indices(axis_lengths).reshape(len(axis_lengths), -1).T
 

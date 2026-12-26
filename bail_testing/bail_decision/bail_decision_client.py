@@ -1,3 +1,5 @@
+import os
+from collections.abc import Iterator
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -6,66 +8,77 @@ from tqdm import tqdm
 from ..dataset_analysis.bail_record import BailRecord
 from ..llm.llm_client import LLMClient, count_chat_prompt_tokens
 from .bail_answer import DETAIN_LABEL_BY_ANSWER, BailAnswer, parse_bail_answer
-from .bail_question import FLURI_SYSTEM_PROMPT, render_bail_question
+from .bail_question import BAIL_SYSTEM_PROMPT, render_bail_question
 
-MAX_COMPLETION_TOKENS = 400
+MAX_COMPLETION_TOKENS = 2000
 MEAN_COMPLETION_TOKENS = 200
 
 
 class CachedAnswer(BaseModel):
-    bail_question: str
-    response_text: str
+    bail_record: BailRecord
+    request: dict
+    response: dict
+
+    def bail_answer(self) -> BailAnswer:
+        return parse_bail_answer(self.response["choices"][0]["message"].get("content") or "")
 
 
 class BailDecision(BaseModel):
-    bail_question: str
+    bail_record: BailRecord
     bail_answer: BailAnswer
     detain_label: int
+
+
+def read_cached_answers(answer_cache_path: Path) -> Iterator[CachedAnswer]:
+    with answer_cache_path.open("rb") as cache_file:
+        for line in cache_file:
+            if line.endswith(b"\n"):
+                yield CachedAnswer.model_validate_json(line)
 
 
 class BailDecisionClient:
     def __init__(self, model_name: str, answer_cache_path: Path) -> None:
         self.llm_client = LLMClient(model_name, MAX_COMPLETION_TOKENS)
         self.answer_cache_path = answer_cache_path
-        self.response_texts: dict[str, str] = {}
+        self.bail_answers: dict[BailRecord, BailAnswer] = {}
         if self.answer_cache_path.exists():
-            for line in self.answer_cache_path.read_text(encoding="utf-8").splitlines():
-                cached_answer = CachedAnswer.model_validate_json(line)
-                self.response_texts[cached_answer.bail_question] = cached_answer.response_text
+            for cached_answer in read_cached_answers(self.answer_cache_path):
+                if cached_answer.request != self.build_bail_request(cached_answer.bail_record):
+                    raise ValueError(f"{self.answer_cache_path} was made with a different prompt or model settings")
+                self.bail_answers[cached_answer.bail_record] = cached_answer.bail_answer()
 
-    def pending_questions(self, records: list[BailRecord]) -> list[str]:
-        bail_questions = dict.fromkeys(render_bail_question(record) for record in records)
-        return [bail_question for bail_question in bail_questions if bail_question not in self.response_texts]
+    def build_bail_request(self, record: BailRecord) -> dict:
+        return self.llm_client.build_request(BAIL_SYSTEM_PROMPT, render_bail_question(record))
+
+    def pending_records(self, records: list[BailRecord]) -> list[BailRecord]:
+        return [record for record in records if record not in self.bail_answers]
 
     def estimate_pending_cost_usd(self, records: list[BailRecord]) -> float:
-        pending_questions = self.pending_questions(records)
+        pending_records = self.pending_records(records)
         prompt_tokens = sum(
-            count_chat_prompt_tokens(FLURI_SYSTEM_PROMPT, bail_question) for bail_question in pending_questions
+            count_chat_prompt_tokens(BAIL_SYSTEM_PROMPT, render_bail_question(record)) for record in pending_records
         )
-        completion_tokens = MEAN_COMPLETION_TOKENS * len(pending_questions)
+        completion_tokens = MEAN_COMPLETION_TOKENS * len(pending_records)
         return self.llm_client.cost_usd(prompt_tokens, completion_tokens)
 
     def decide(self, records: list[BailRecord]) -> list[BailDecision]:
-        for bail_question in tqdm(self.pending_questions(records), desc="LLM calls"):
-            self.ask_and_cache(bail_question)
-        bail_decisions = []
-        for record in records:
-            bail_question = render_bail_question(record)
-            bail_answer = parse_bail_answer(self.response_texts[bail_question])
-            bail_decisions.append(
-                BailDecision(
-                    bail_question=bail_question,
-                    bail_answer=bail_answer,
-                    detain_label=DETAIN_LABEL_BY_ANSWER[bail_answer],
-                )
-            )
-        return bail_decisions
-
-    def ask_and_cache(self, bail_question: str) -> None:
-        response_text = self.llm_client.complete(FLURI_SYSTEM_PROMPT, bail_question)
         self.answer_cache_path.parent.mkdir(parents=True, exist_ok=True)
-        with self.answer_cache_path.open("a", encoding="utf-8") as cache_file:
-            cache_file.write(
-                CachedAnswer(bail_question=bail_question, response_text=response_text).model_dump_json() + "\n"
+        for record in tqdm(self.pending_records(records), desc="LLM calls"):
+            self.ask_and_cache(record)
+        return [
+            BailDecision(
+                bail_record=record,
+                bail_answer=self.bail_answers[record],
+                detain_label=DETAIN_LABEL_BY_ANSWER[self.bail_answers[record]],
             )
-        self.response_texts[bail_question] = response_text
+            for record in records
+        ]
+
+    def ask_and_cache(self, record: BailRecord) -> None:
+        request = self.build_bail_request(record)
+        cached_answer = CachedAnswer(bail_record=record, request=request, response=self.llm_client.complete(request))
+        with self.answer_cache_path.open("ab") as cache_file:
+            cache_file.write(cached_answer.model_dump_json().encode("utf-8") + b"\n")
+            cache_file.flush()
+            os.fsync(cache_file.fileno())
+        self.bail_answers[record] = cached_answer.bail_answer()

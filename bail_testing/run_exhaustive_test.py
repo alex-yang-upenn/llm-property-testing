@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .bail_decision.bail_answer import BailAnswer
 from .bail_decision.bail_decision_client import BailDecisionClient
 from .bail_decision.bail_grid import bail_grid_shape, grid_vertex_records, representative_base_record
 from .dataset_analysis.bail_record import AgeCategory, group_by_age_category
@@ -33,22 +34,22 @@ def main() -> None:
     client = BailDecisionClient(arguments.model_name, run_directory / f"{run_name}_answers.jsonl")
     print(
         f"{age_category.value}: grid {grid_shape.axis_maxima}, {grid_shape.vertex_count()} vertices, "
-        f"{len(client.pending_questions(vertex_records))} uncached, "
+        f"{len(client.pending_records(vertex_records))} uncached, "
         f"estimated ${client.estimate_pending_cost_usd(vertex_records):.4f}"
     )
     if arguments.cost_estimate:
         return
 
     bail_decisions = client.decide(vertex_records)
+    bail_answers = [bail_decision.bail_answer for bail_decision in bail_decisions]
     monotonicity_report = build_monotonicity_report(
         grid_shape,
         np.array([bail_decision.detain_label for bail_decision in bail_decisions]),
         np.array([feature_distribution.point_probability(record) for record in vertex_records]),
+        {bail_answer.value: bail_answers.count(bail_answer) / len(bail_answers) for bail_answer in BailAnswer},
     )
-    (run_directory / f"{run_name}_report.json").write_text(
-        monotonicity_report.model_dump_json(indent=1), encoding="utf-8"
-    )
-    print(monotonicity_report.model_dump_json(indent=1))
+    (run_directory / f"{run_name}_report.json").write_text(monotonicity_report.to_json(), encoding="utf-8")
+    print(monotonicity_report.to_json())
 
 
 if __name__ == "__main__":

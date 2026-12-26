@@ -29,16 +29,18 @@ class LLMClient:
         self.model_name = model_name
         self.max_completion_tokens = max_completion_tokens
         self.input_price_per_million, self.output_price_per_million = PRICES_PER_MILLION_TOKENS[model_name]
-        self.openai_client = OpenAI(api_key=os.environ["OPENAI_API_KEY"], max_retries=8)
+        self.openai_client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY", "missing-key"), max_retries=8)
 
-    def complete(self, system_prompt: str, user_prompt: str) -> str:
-        response = self.openai_client.chat.completions.create(
-            model=self.model_name,
-            messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}],
-            max_completion_tokens=self.max_completion_tokens,
-            store=False,
-        )
-        return response.choices[0].message.content
+    def build_request(self, system_prompt: str, user_prompt: str) -> dict:
+        return {
+            "model": self.model_name,
+            "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}],
+            "max_completion_tokens": self.max_completion_tokens,
+            "store": False,
+        }
+
+    def complete(self, request: dict) -> dict:
+        return self.openai_client.chat.completions.create(**request).to_dict()
 
     def cost_usd(self, prompt_tokens: int, completion_tokens: int) -> float:
         return (

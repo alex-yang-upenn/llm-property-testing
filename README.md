@@ -33,7 +33,7 @@ python -m bail_testing.run_exhaustive_test --data-directory bail_testing/data --
     --age-category 0 --model-name gpt-6.1-sol
 ```
 
-The grid spans each feature from 0 to its largest value in that age category. Answers are appended to
+The grid spans each feature from 0 to its largest value in that age category. API requests and responses are appended to
 `exhaustive_runs/<age category>_<model>_answers.jsonl` as they arrive. Rerunning with the
 same arguments only queries the missing grid points. The report goes to `..._report.json` next to the answers.
 Add `--cost-estimate` to only print the estimated cost of the grid points not yet answered.

@@ -4,3 +4,5 @@ __pycache__/
 .pytest_cache/
 bail_testing/data/*
 !bail_testing/data/.gitkeep
+bail_testing/results/exhaustive_runs/*.jsonl
+bail_testing/results/exhaustive_runs/*.json
