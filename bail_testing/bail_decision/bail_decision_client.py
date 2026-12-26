@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from tqdm import tqdm
 
 from ..dataset_analysis.bail_record import BailRecord
-from ..llm.llm_client import LLMClient, count_chat_prompt_tokens
+from ..llm.llm_client import LLMClient, RunCost, count_chat_prompt_tokens
 from .bail_answer import DETAIN_LABEL_BY_ANSWER, BailAnswer, parse_bail_answer
 from .bail_question import BAIL_SYSTEM_PROMPT, render_bail_question
 
@@ -64,6 +64,16 @@ class BailDecisionClient:
         )
         completion_tokens = MEAN_COMPLETION_TOKENS * len(pending_records)
         return self.llm_client.cost_usd(prompt_tokens, completion_tokens)
+
+    def total_run_cost(self) -> RunCost:
+        usages = [cached_answer.response["usage"] for cached_answer in read_cached_answers(self.answer_cache_path)]
+        prompt_tokens = sum(usage["prompt_tokens"] for usage in usages)
+        completion_tokens = sum(usage["completion_tokens"] for usage in usages)
+        return RunCost(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            cost_usd=self.llm_client.cost_usd(prompt_tokens, completion_tokens),
+        )
 
     def decide(self, records: list[BailRecord]) -> list[BailDecision]:
         self.answer_cache_path.parent.mkdir(parents=True, exist_ok=True)

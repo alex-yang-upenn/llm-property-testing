@@ -4,6 +4,7 @@ from pathlib import Path
 import tiktoken
 from dotenv import load_dotenv
 from openai import OpenAI
+from pydantic import BaseModel
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
@@ -22,6 +23,12 @@ def count_chat_prompt_tokens(system_prompt: str, user_prompt: str) -> int:
         for role, content in (("system", system_prompt), ("user", user_prompt))
     )
     return message_tokens + REPLY_PRIMING_TOKENS
+
+
+class RunCost(BaseModel):
+    prompt_tokens: int
+    completion_tokens: int
+    cost_usd: float
 
 
 class LLMClient:

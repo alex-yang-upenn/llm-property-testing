@@ -26,7 +26,7 @@ python -m bail_testing.analyze_dataset --data-directory bail_testing/data --resu
 ```
 
 Query every grid point for one age category (0 = less than 25, 1 = 25 to 45, 2 = greater than 45) and write its
-monotonicity report:
+exhaustive run report:
 
 ```
 python -m bail_testing.run_exhaustive_test --data-directory bail_testing/data --results-directory bail_testing/results \

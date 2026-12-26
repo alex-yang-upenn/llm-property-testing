@@ -9,7 +9,7 @@ from .bail_decision.bail_grid import bail_grid_shape, grid_vertex_records, repre
 from .dataset_analysis.bail_record import AgeCategory, group_by_age_category
 from .dataset_analysis.dataset_parsing import load_propublica_records
 from .dataset_analysis.feature_distributions import load_feature_distributions
-from .monotonicity_checker.monotonicity_report import build_monotonicity_report
+from .exhaustive_run_report import build_exhaustive_run_report
 
 
 def main() -> None:
@@ -42,14 +42,15 @@ def main() -> None:
 
     bail_decisions = client.decide(vertex_records)
     bail_answers = [bail_decision.bail_answer for bail_decision in bail_decisions]
-    monotonicity_report = build_monotonicity_report(
+    run_report = build_exhaustive_run_report(
         grid_shape,
         np.array([bail_decision.detain_label for bail_decision in bail_decisions]),
         np.array([feature_distribution.point_probability(record) for record in vertex_records]),
         {bail_answer.value: bail_answers.count(bail_answer) / len(bail_answers) for bail_answer in BailAnswer},
+        client.total_run_cost(),
     )
-    (run_directory / f"{run_name}_report.json").write_text(monotonicity_report.to_json(), encoding="utf-8")
-    print(monotonicity_report.to_json())
+    (run_directory / f"{run_name}_report.json").write_text(run_report.to_json(), encoding="utf-8")
+    print(run_report.to_json())
 
 
 if __name__ == "__main__":
