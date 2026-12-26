@@ -1,6 +1,8 @@
 import os
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Lock
 
 from pydantic import BaseModel
 from tqdm import tqdm
@@ -12,6 +14,7 @@ from .bail_question import BAIL_SYSTEM_PROMPT, render_bail_question
 
 MAX_COMPLETION_TOKENS = 2000
 MEAN_COMPLETION_TOKENS = 200
+PARALLEL_CALLS = 4
 
 
 class CachedAnswer(BaseModel):
@@ -40,6 +43,7 @@ class BailDecisionClient:
     def __init__(self, model_name: str, answer_cache_path: Path) -> None:
         self.llm_client = LLMClient(model_name, MAX_COMPLETION_TOKENS)
         self.answer_cache_path = answer_cache_path
+        self.cache_lock = Lock()
         self.bail_answers: dict[BailRecord, BailAnswer] = {}
         if self.answer_cache_path.exists():
             for cached_answer in read_cached_answers(self.answer_cache_path):
@@ -63,8 +67,9 @@ class BailDecisionClient:
 
     def decide(self, records: list[BailRecord]) -> list[BailDecision]:
         self.answer_cache_path.parent.mkdir(parents=True, exist_ok=True)
-        for record in tqdm(self.pending_records(records), desc="LLM calls"):
-            self.ask_and_cache(record)
+        pending_records = self.pending_records(records)
+        with ThreadPoolExecutor(PARALLEL_CALLS) as executor:
+            list(tqdm(executor.map(self.ask_and_cache, pending_records), desc="LLM calls", total=len(pending_records)))
         return [
             BailDecision(
                 bail_record=record,
@@ -77,7 +82,7 @@ class BailDecisionClient:
     def ask_and_cache(self, record: BailRecord) -> None:
         request = self.build_bail_request(record)
         cached_answer = CachedAnswer(bail_record=record, request=request, response=self.llm_client.complete(request))
-        with self.answer_cache_path.open("ab") as cache_file:
+        with self.cache_lock, self.answer_cache_path.open("ab") as cache_file:
             cache_file.write(cached_answer.model_dump_json().encode("utf-8") + b"\n")
             cache_file.flush()
             os.fsync(cache_file.fileno())
